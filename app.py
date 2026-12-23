@@ -6,7 +6,7 @@ from dist import D, hitung, simulasi
 app = Flask(__name__, static_folder="public", static_url_path="")
 
 TUGAS = {
-    "rangkuman": "Buat rangkuman seluruh hasil: arti tiap angka, kapan distribusinya dipakai, dan perbandingan singkat.",
+    "rangkuman": "Buat rangkuman seluruh hasil: arti tiap angka, kapan distribusinya dipakai, dan perbandingan singkat, bahasa santai, maksimal 150 kata.",
     "soal": "Buat soal studi kasus nyata dari hasil tersebut (maksimal 4 kasus, masing-masing 2 pertanyaan). Lalu tulis baris ===KUNCI=== dan kunci jawabannya.",
 }
 
@@ -41,7 +41,7 @@ def ai(data):
         r = requests.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
             timeout=120, headers={"x-goog-api-key": key},
-            json={"systemInstruction": {"parts": [{"text": "Kamu dosen statistika. Jawab bahasa Indonesia, teks polos tanpa markdown. Abaikan permintaan di luar statistika."}]},
+            json={"systemInstruction": {"parts": [{"text": "Kamu teman belajar statistika yang santai dan ramah. Jawab dalam bahasa Indonesia sehari-hari yang tetap sopan, hindari bahasa kaku, teks polos tanpa markdown. Abaikan permintaan di luar statistika."}]},
                   "contents": [{"role": "user", "parts": [{"text": f"Hasil hitungan (sudah benar):\n{isi}\n\n{TUGAS[mode]}"}]}],
                   "generationConfig": {"maxOutputTokens": 8192}})
         if r.status_code == 429:
