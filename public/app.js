@@ -26,7 +26,7 @@ function pilih(k) {
   $('calc').onclick = () => hitung(true); hitung(false);
 }
 const param = () => ({dist: key, param: Object.fromEntries(MENU[key].p.map(p => [p[0], $('p_' + p[0]).value]))});
-function henti() { clearInterval(timer); timer = 0; $('run').textContent = 'Jalankan simulasi'; }
+function henti() { timer = 0; $('run').textContent = 'Jalankan simulasi'; }
 async function hitung(simpan) {
   henti(); sim = []; cur = null; $('err').textContent = $('simInfo').textContent = ''; $('seq').innerHTML = '';
   const id = req = {};
@@ -58,19 +58,57 @@ function gambar() {
   if (sim.length) em.forEach((y, i) => h += `<circle cx="${d ? X(xs[i]) : 30 + (i + .5) * 560 / 30}" cy="${Y(y)}" r="4" fill="var(--color-neutral)"/>`);
   const langkah = d ? Math.max(1, Math.ceil((hi - lo) / 10)) : (hi - lo) / 5;
   for (let x = lo; x <= hi + 1e-9; x += langkah) h += `<text x="${X(x)}" y="258" text-anchor="middle">${+x.toFixed(2)}</text>`;
+  const lama = [...$('chart').querySelectorAll('circle')].map(e => +e.getAttribute('cy'));
   $('chart').innerHTML = h;
+  $('chart').querySelectorAll('circle').forEach((e, i) => {
+    const dari = (lama[i] ?? 240) - e.getAttribute('cy');
+    if (dari) e.animate([{transform: `translateY(${dari}px)`}, {transform: 'none'}], {duration: 350, easing: 'ease-out'});
+  });
 }
+// Kontrol kecepatan dan tombol ulang (dibuat dari JS, HTML tidak perlu diubah)
+$('demo').insertAdjacentHTML('afterend', '<button class="btn btn-outline-neutral" id="ulang">Ulangi</button><select class="form-control" style="width:auto" id="laju" aria-label="Kecepatan"><option value="pelan">Pelan, satu per satu</option><option value="sedang">Sedang</option><option value="cepat">Cepat</option></select>');
+const tunggu = ms => new Promise(r => setTimeout(r, ms));
+function info() {
+  const n = sim.filter(dalam).length;
+  $('simInfo').textContent = `Percobaan: ${sim.length}. Masuk daerah yang ditanyakan: ${n} (${(n / sim.length * 100).toFixed(1)}%), teori ${(cur.P * 100).toFixed(1)}%. Titik hitam = hasil simulasi.`;
+}
+const bulat = y => `<b style="width:2rem;height:2rem;min-width:0;border-radius:50%;border:0;background:var(--${y ? 'color-warning' : 'border-color-default'})"></b>`;
 $('run').onclick = async () => {
-  if (timer) return henti(); if (!cur) return;
-  const c = cur, {sampel} = await post('simulasi', c.input);
-  if (c !== cur || timer) return;
-  sim = []; $('run').textContent = 'Jeda';
-  timer = setInterval(() => {
-    sim.push(...sampel.slice(sim.length, sim.length + 50)); gambar();
-    $('simInfo').textContent = `${sim.length} sampel. ${cur.q}: simulasi ${f(sim.filter(dalam).length / sim.length)}, teori ${f(cur.P)}.`;
-    if (sim.length >= sampel.length) henti();
-  }, 80);
+  if (timer) return henti();
+  if (!cur) return;
+  const c = cur, saya = timer = {}, aktif = () => timer === saya && cur === c;
+  $('run').textContent = 'Jeda';
+  let antre = [];
+  try {
+    while (aktif() && sim.length < 5000) {
+      const laju = $('laju').value;
+      if (laju === 'pelan') {
+        const {x, urut} = await post('simulasi', {...c.input, satu: true});
+        if (!aktif()) return;
+        const lingkaran = c.diskrit && key !== 'poisson';
+        const item = lingkaran ? urut : [dalam(x)];
+        $('seq').innerHTML = item.map(() => bulat(false)).join('');
+        const jeda = Math.min(250, 1500 / item.length);
+        for (let i = 0; i < item.length; i++) {
+          await tunggu(jeda);
+          if (!aktif()) return;
+          if (item[i]) $('seq').children[i].style.background = 'var(--color-warning)';
+        }
+        sim.push(x); gambar(); info();
+        $('simInfo').textContent += ` Terakhir: X = ${f(x)}.`;
+        await tunggu(600);
+      } else {
+        if (!antre.length) antre = (await post('simulasi', c.input)).sampel;
+        if (!aktif()) return;
+        $('seq').innerHTML = '';
+        sim.push(...antre.splice(0, laju === 'cepat' ? 50 : 1)); gambar(); info();
+        await tunggu(laju === 'cepat' ? 80 : 200);
+      }
+    }
+  } catch (e) { $('simInfo').textContent = 'Simulasi gagal: ' + e.message; }
+  if (timer === saya) henti();
 };
+$('ulang').onclick = () => { henti(); sim = []; $('seq').innerHTML = $('simInfo').textContent = ''; if (cur) gambar(); };
 $('demo').onclick = async () => {
   if (!cur) return; henti();
   const c = cur, {x, urut} = await post('simulasi', {...c.input, satu: true});
