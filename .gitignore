@@ -1,0 +1,13 @@
+# Environment variables (secret)
+.env
+.env.*
+!.env.example
+
+# Python virtual environment & cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Vercel
+.vercel/
